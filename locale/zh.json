@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "会话网关",
+    "description": "为每个 LLM 请求注入 x-session-id（该次调用的真实会话 id，主会话与子代理各自独立），并把 503/429 的 Retry-After 桥接到重试策略；v0.2 新增「自动无限重试」——按服务端 Retry-After 排队轮询直到完成，不再重试 5 次就判失败。设置面板可勾选。",
+    "detail": "docs/DETAIL.md"
+  }
+}

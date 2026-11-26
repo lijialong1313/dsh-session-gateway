@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Session Gateway",
+    "description": "Injects x-session-id into every LLM request (the real session id of that call, main and subagent alike) and bridges the upstream 503/429 Retry-After into the retry policy. With Auto-retry on, the client polls the gateway's queue until the request finally completes, instead of giving up after ~5 tries.",
+    "detail": "docs/DETAIL.md"
+  }
+}

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" width="36" height="36">
+  <!-- 背景：圆角方块 -->
+  <rect x="1.5" y="1.5" width="33" height="33" rx="8" fill="#1f2430"/>
+  <!-- 三条排队横杠（队列） -->
+  <rect x="8"   y="10"  width="20" height="3.4" rx="1.7" fill="#5aa9ff"/>
+  <rect x="8"   y="16.3" width="14" height="3.4" rx="1.7" fill="#7fbdff"/>
+  <rect x="8"   y="22.6" width="17" height="3.4" rx="1.7" fill="#a8d4ff"/>
+  <!-- 会话/会话指针：右侧小圆点，表示「按会话」 -->
+  <circle cx="28.5" cy="18" r="3.1" fill="#ffd166"/>
+</svg>

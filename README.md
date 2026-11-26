@@ -48,13 +48,37 @@ OpenAI 兼容路由时，网关收不到会话标识，无法做「按会话并�
 先发起的，A 会话的请求会带上 B 的 sessionId，网关的「按会话并发控制」随之失效，
 且两个 id 都合法，日志中难以分辨。
 
-### 2.2 桥接 Retry-After
+### 2.2 桥接 Retry-After（v0.1）
 
-`fetch` 补丁在拿到 `503` / `429` 响应时读取该头（只读头，不读取 body），旁路记录；
-随后由 `agent/request-error` 钩子写入 `failure.providerRetryAfterMs`，
-交给 `dsh-llm-retry` 精确等待。
+`fetch` 补丁在拿到 `503` / `429` 响应时读取该头（只读头，不读取 body），按「本次
+调用的 sessionId」记入 per-session 表；随后由 `agent/request-error` 钩子取走本会话
+（`agent.id`）那条并写入 `failure.providerRetryAfterMs`，交给 `dsh-llm-retry` 精确等待。
 
 支持两种合法格式：`Retry-After: 120`（秒）与 HTTP-date。
+
+### 2.3 自动无限重试（v0.2 新增，设置面板可勾选）
+
+**问题**：`dsh-llm-retry` 的 `normal` 模式有约 5 次重试预算（`maxRetries`），排队的
+`Retry-After` 常常远超这个预算，于是原生行为是「重试 5 次后直接判失败」——对需要
+长时间等 GPU 的排队网关不够用。
+
+**做法**：`agent/request-error` 是 waterfall 事件（宿主 `await` 其组合结果，
+`if (action?.kind !== 'retry') throw`）。本插件注册一个 **PREPEND（最外层）** listener：
+
+- **autoRetry 开** 且 取到本会话的 Retry-After → 等待该时长（可被该 turn 的中止信号
+  提前结束）后，**不**调用 `next()`，直接返回 `{ kind: 'retry' }`。最外层 listener 的
+  返回值就是组合结果，且不调 `next()` 会 veto 掉内层（含 dsh-llm-retry 的 normal-5
+  预算）→ 变成**无限排队轮询**。
+- **autoRetry 关**（或没取到）→ 把 Retry-After 写进 `failure.providerRetryAfterMs`
+  （dsh-llm-retry 真正读取的字段）再 `next()`，交给 dsh-llm-retry 按预算重试。
+
+**为什么对 subagent 也生效**：DSH 的 agent 工厂里 `agent.id = session.id`，而
+`llm/stream` 的 `sessionId` 也正是 `session.id`，两者相等。插件用这个 id 作为
+per-session 表的主键：fetch 补丁按「本调用绑定的 sessionId」记 Retry-After，
+错误钩子按 `agent.id` 取。主会话与每个 subagent 各自独立，不串号。
+
+`autoRetry` 是「无限」但**不是无超时**：每次等待来自网关的 `Retry-After`，且整个
+轮询受该 turn 的中止信号（用户取消、宿主超时）约束，不会卡死。
 
 ---
 
@@ -75,15 +99,26 @@ dsh plugin --profile web list | Select-String session-gateway
 
 ---
 
-## 4. 配置
+## 4. 配置（v0.2：设置面板）
 
-无需配置。若需临时关闭：
+声明了 `Config`（`enabled` + `autoRetry`，均 `.volatile()`）后，本插件在
+**设置面板 → 插件 → Session Gateway** 自动出现一张配置页（DSH 的
+`SettingsForms` 对「含 volatile 字段的行」自动生成，`ns = 行 id`）。勾选后**就地
+生效、不重启**。
+
+| 字段 | 默认 | 说明 |
+|---|---|---|
+| `enabled` | `true` | 总开关。关掉后不再注入 `x-session-id`（请求按匿名处理：满槽直接 429 快速失败，不排队），也不做任何 `Retry-After` 处理。 |
+| `autoRetry` | `false` | 「自动无限重试」。勾选后按服务端 `Retry-After` 排队轮询直到完成，不受 `dsh-llm-retry` 的 ~5 次预算限制。 |
+
+也可以在 profile 配置里写：
 
 ```yaml
 - id: session-gateway
   name: 'dsh-session-gateway'
   config:
-    enabled: false
+    enabled: true      # 总开关
+    autoRetry: false   # 自动无限重试（排队轮询直到完成）
 ```
 
 ---
@@ -94,15 +129,17 @@ dsh plugin --profile web list | Select-String session-gateway
 node --test test/plugin.test.js
 ```
 
-7 个用例覆盖：
+v0.2 的自测覆盖（原 v0.1 的 8 个用例全部保留）：
 
-- 注入的头等于本次调用的 sessionId；
-- 并发不同会话不串号；
-- 缺 sessionId 时不伪造头；
-- 调用方显式指定时不被覆盖；
-- `init` 覆盖 `input` 的场景下仍正确注入；
-- `Retry-After: 7` 转为 `providerRetryAfterMs: 7000`；
-- `dispose` 后 `fetch` 被还原，且重复 `apply` 不叠加补丁。
+- 注入的头等于本次调用的 sessionId；并发不同会话不串号；缺 sessionId 不伪造头；
+  调用方显式指定时不被覆盖；`init` 覆盖 `input` 仍正确注入；`dispose` 还原
+  `fetch`；重复 `apply` 不叠加补丁；
+- **autoRetry 关（默认）**：`Retry-After: 7` 写进 `failure.providerRetryAfterMs`
+  （正确的字段，不再是挂在 payload 上的幽灵字段），并调用 `next()` 交给宿主；
+- **autoRetry 开**：取到本会话 Retry-After 后**不** `next()`，返回
+  `{ kind: 'retry' }`（veto 宿主预算，无限排队轮询）；
+- **per-session 隔离**：会话 A 的 503 不会把 Retry-After 串到会话 B 的错误上；
+- **autoRetry 开但本会话无 Retry-After**（如非排队失败）：退回常规路径并 `next()`。
 
 ---
 
