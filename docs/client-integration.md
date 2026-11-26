@@ -19,7 +19,7 @@ sessionAffinityFormat:      "withhold",
 ```
 
 `withhold` 表示该能力由宿主保留，不暴露、不可在配置中开启。因此网关收不到会话标识，
-无法保证「同会话严格串行」。
+无法做会话并发控制（按 Key 配置上限，默认 1 即严格串行），只能拒绝请求。
 
 补充：原生 `dsh-llm-deepseek` 会发送自己的 `x-deepseek-harness-session-id`，
 OpenRouter 路由会自动带上 `x-session-id`；但走自定义 OpenAI 兼容网关时需由插件注入。
@@ -112,7 +112,7 @@ llm-pi-ai:
 - baseURL 指向中间件的 `/v1`；
 - apiKey 只填中间件颁发的 Key（`sk-ac-` 开头）；
 - 不在 provider 的 `headers` 中手写 `x-session-id`：静态值会让所有会话共用同一 id，
-  会话串行失效。需由插件按调用注入。
+  会话并发控制（会话隔离）随之失效。需由插件按调用注入。
 
 ---
 
@@ -128,8 +128,9 @@ llm-pi-ai:
    ```
 
    返回 200 与模型输出。
-3. 会话串行：两个请求使用同一 `x-session-id` 并发发出，应一个 200、一个
-   503 + `Retry-After`（响应头 `X-Queue-Reason: session_busy`）。
+3. 会话并发控制：两个请求使用同一 `x-session-id` 并发发出，该 Key 并发上限为 1（默认）时
+   应一个 200、一个 503 + `Retry-After`（响应头 `X-Queue-Reason: session_busy`）；
+   后台把该 Key 的并发上限调高后，两个请求可并行放行。
 4. 不同会话并行：两个不同 `x-session-id` 并发，后端容量足够时都应放行。
 5. `Retry-After` 生效：制造 503，确认客户端按响应头给出的秒数等待。
 6. 加权公平：建立权重 5 与权重 1 的两个 Key 各持续发起请求，高权重端应获得
