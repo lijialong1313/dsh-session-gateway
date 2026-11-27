@@ -11,6 +11,10 @@
  *     `if (action?.kind !== 'retry') throw`）。listener 可为 async；
  *     不 next() 即 veto 内层（含 dsh-llm-retry 的 normal-5 预算）。
  *     payload 是**信封**：`{ failure, agent: { id }, turn, step, provider, retryPolicy, signal }`。
+ *     waterfall 把**同一个** payload 对象依次传给每个 listener（cordis waterfall：
+ *     `args` 共享引用，最内层 terminal 以**无参**调用）——所以「替换 payload.failure
+ *     属性」对内层 dsh-llm-retry 可见（它从同一对象解构 failure）；而 failure 记录
+ *     本身是宿主 Object.freeze 的，不可原地改写（strict 下加属性即 TypeError），只能替换。
  *   · `ctx.effect(execute)`（cordis fiber.ts:365-378）：`execute` 立即执行，若返回
  *     一个**函数**，该函数被收为 disposer，在 fiber 卸载（这里 = ctx.dispose()）
  *     时按逆序执行。插件用它注册「卸载 fetch 补丁 + 清空 per-session 表」。
@@ -213,14 +217,29 @@ test('autoRetry 关（默认）：503 Retry-After 写进 failure.providerRetryAf
         setResponse(503, { 'retry-after': '7' })
         await fireOne(rootCtx, 's1', 'http://g/limited')   // 记入 s1 的 RA = 7000ms
 
-        const failure = {}
+        // 忠实建模生产：宿主构建的 LlmFailure 是 frozen 记录（Object.freeze，
+        // 字段全 readonly，见 dsh-llm adapter-failure.ts / index.ts）。v0.2.0 曾
+        // 直接对它写 providerRetryAfterMs → strict 下 TypeError「Cannot add
+        // property providerRetryAfterMs, object is not extensible」打断整轮运行。
+        const failure = Object.freeze({
+            message: 'session busy (same session already in flight)', code: 'QUEUE_BUSY', status: 503,
+        })
+        const payload = { failure, agent: { id: 's1' } }
         const ac = new AbortController(); ac.abort()        // 已中止 → abortableDelay 立即返回（不等 7s）
         let called = 0
         const action = await emitError(rootCtx,
-            { failure, agent: { id: 's1' }, signal: ac.signal },
+            payload,
+            // 忠实建模 cordis waterfall：最内层 terminal 以**无参**调用；
+            // payload 是 dispatch 处共享引用的同一对象，「替换 payload.failure
+            // 属性」即对内层 dsh-llm-retry 可见（它从同一对象解构 failure）。
             () => { called++; return { kind: 'retry' } })
-        assert.equal(failure.providerRetryAfterMs, 7000,
-            'Retry-After: 7 应解析成 7000ms 写进 failure.providerRetryAfterMs（dsh-llm-retry 真正读取的字段，而非挂在 payload 信封上）')
+        assert.notEqual(payload.failure, failure,
+            'frozen 的 failure 不可加属性：应替换 payload.failure 为带 providerRetryAfterMs 的浅拷贝，而不是原地改写')
+        assert.equal(payload.failure.providerRetryAfterMs, 7000,
+            'Retry-After: 7 应解析成 7000ms 放进内层 dsh-llm-retry 解构出的 failure.providerRetryAfterMs（真正读取的字段）')
+        assert.equal(Object.isFrozen(payload.failure), true, '替换后的 failure 也应是 frozen（与宿主同一形态）')
+        assert.equal(failure.providerRetryAfterMs, undefined,
+            '原始 frozen 记录必须一字未动（只读契约）')
         assert.equal(called, 1, 'autoRetry 关时应 next() 交给宿主按预算重试')
         assert.equal(action?.kind, 'retry')
     })

@@ -52,7 +52,9 @@ OpenAI 兼容路由时，网关收不到会话标识，无法做「按会话并�
 
 `fetch` 补丁在拿到 `503` / `429` 响应时读取该头（只读头，不读取 body），按「本次
 调用的 sessionId」记入 per-session 表；随后由 `agent/request-error` 钩子取走本会话
-（`agent.id`）那条并写入 `failure.providerRetryAfterMs`，交给 `dsh-llm-retry` 精确等待。
+（`agent.id`）那条，用「带 `providerRetryAfterMs` 字段的浅拷贝替换 `payload.failure`」
+（原 failure 记录是宿主 `Object.freeze` 的 frozen 对象，不可原地加属性），交给
+`dsh-llm-retry` 精确等待。
 
 支持两种合法格式：`Retry-After: 120`（秒）与 HTTP-date。
 
@@ -69,8 +71,9 @@ OpenAI 兼容路由时，网关收不到会话标识，无法做「按会话并�
   提前结束）后，**不**调用 `next()`，直接返回 `{ kind: 'retry' }`。最外层 listener 的
   返回值就是组合结果，且不调 `next()` 会 veto 掉内层（含 dsh-llm-retry 的 normal-5
   预算）→ 变成**无限排队轮询**。
-- **autoRetry 关**（或没取到）→ 把 Retry-After 写进 `failure.providerRetryAfterMs`
-  （dsh-llm-retry 真正读取的字段）再 `next()`，交给 dsh-llm-retry 按预算重试。
+- **autoRetry 关**（或没取到）→ 用「带 `providerRetryAfterMs` 字段的浅拷贝替换
+  `payload.failure`」（原记录 frozen，不可加属性；dsh-llm-retry 真正读取的就是
+  该字段）再 `next()`，交给 dsh-llm-retry 按预算重试。
 
 **为什么对 subagent 也生效**：DSH 的 agent 工厂里 `agent.id = session.id`，而
 `llm/stream` 的 `sessionId` 也正是 `session.id`，两者相等。插件用这个 id 作为
@@ -141,8 +144,9 @@ v0.2 的自测覆盖（原 v0.1 的 8 个用例全部保留）：
 - 注入的头等于本次调用的 sessionId；并发不同会话不串号；缺 sessionId 不伪造头；
   调用方显式指定时不被覆盖；`init` 覆盖 `input` 仍正确注入；`dispose` 还原
   `fetch`；重复 `apply` 不叠加补丁；
-- **autoRetry 关（默认）**：`Retry-After: 7` 写进 `failure.providerRetryAfterMs`
-  （正确的字段，不再是挂在 payload 上的幽灵字段），并调用 `next()` 交给宿主；
+- **autoRetry 关（默认）**：`Retry-After: 7` 经「替换 `payload.failure` 为带
+  `providerRetryAfterMs` 的浅拷贝」进入（原 frozen 记录不动，正确的字段，不再是
+  挂在 payload 上的幽灵字段），并调用 `next()` 交给宿主；
 - **autoRetry 开**：取到本会话 Retry-After 后**不** `next()`，返回
   `{ kind: 'retry' }`（veto 宿主预算，无限排队轮询）；
 - **per-session 隔离**：会话 A 的 503 不会把 Retry-After 串到会话 B 的错误上；

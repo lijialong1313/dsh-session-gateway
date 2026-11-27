@@ -13,9 +13,10 @@ The plugin closes two gaps DSH has on its own.
   The gateway uses this for per-session concurrency control and no longer has to
   reject requests that arrive without it.
 - **Bridges `Retry-After`** — when the upstream answers `503`/`429` with a
-  `Retry-After`, the plugin writes the duration into `failure.providerRetryAfterMs`
-  so `dsh-llm-retry` waits the server-specified interval instead of degrading to
-  the default ~500ms blind backoff.
+  `Retry-After`, the plugin swaps `payload.failure` for a frozen shallow copy
+  carrying `providerRetryAfterMs` (the host's original failure record is
+  `Object.freeze`-d and read-only), so `dsh-llm-retry` waits the server-specified
+  interval instead of degrading to the default ~500ms blind backoff.
 
 ## v0.2.0: auto-retry (a checkbox on the Plugins page)
 

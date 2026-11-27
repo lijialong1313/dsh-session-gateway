@@ -41,8 +41,8 @@ OpenRouter 路由会自动带上 `x-session-id`；但走自定义 OpenAI 兼容�
 ### 2.1 选用本仓库的 `dsh-session-gateway`
 
 `dsh-session-gateway` 合并了两个能力：按调用注入 `x-session-id`，以及把
-`Retry-After` 写回 `failure.providerRetryAfterMs`。两者都只对
-`globalThis.fetch` 做一层链式补丁，行为可在同一处推理。
+`Retry-After` 桥接为 `failure.providerRetryAfterMs`（替换 frozen 的 failure 记录）。
+两者都只对 `globalThis.fetch` 做一层链式补丁，行为可在同一处推理。
 
 ### 2.2 备选插件的对照
 

@@ -8,9 +8,10 @@
 - **注入 `x-session-id`** —— 每个 LLM 请求带上本次调用真实的会话 id。主会话、
   每个 subagent、辅助调用各自独立（用 `AsyncLocalStorage` 绑定，并行不串号）。
   网关据此做「按会话并发控制」，不再因收不到会话标识而拒绝请求。
-- **桥接 `Retry-After`** —— 上游返回 503/429 带 `Retry-After` 时，把该时长写进
-  `failure.providerRetryAfterMs`，让 `dsh-llm-retry` 按服务端指定的时间精确等待，
-  而不是退化到默认约 500ms 的盲退避。
+- **桥接 `Retry-After`** —— 上游返回 503/429 带 `Retry-After` 时，用「带
+  `providerRetryAfterMs` 字段的浅拷贝替换 `payload.failure`」（原 failure 记录是
+  宿主 `Object.freeze` 的 frozen 对象，不可原地加属性），让 `dsh-llm-retry` 按
+  服务端指定的时间精确等待，而不是退化到默认约 500ms 的盲退避。
 
 ## v0.2.0 新增：自动无限重试（Plugins 页可勾选）
 

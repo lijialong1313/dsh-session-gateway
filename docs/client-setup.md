@@ -24,8 +24,9 @@ DSH Provider 配置中的 `headers` 字段只能设置静态值，无法按会�
 ### 2.2 遵循 `Retry-After`
 
 重试策略本身支持按服务端指定时间等待，但 OpenAI 兼容路由没有把 `Retry-After`
-传下来。`dsh-session-gateway` 在 fetch 边缘捕获该头并写回
-`failure.providerRetryAfterMs`，由 `dsh-llm-retry` 精确等待。
+传下来。`dsh-session-gateway` 在 fetch 边缘捕获该头，并把 `payload.failure` 替换为带
+`providerRetryAfterMs` 的浅拷贝（原 frozen 记录不可加属性），由 `dsh-llm-retry`
+精确等待。
 
 若使用其他重试插件（如 `dsh-auto-rerun`），需确认其重试天花板足够覆盖单次等待；
 默认约 2 小时。
