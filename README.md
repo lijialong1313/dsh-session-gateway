@@ -56,7 +56,7 @@ OpenAI 兼容路由时，网关收不到会话标识，无法做「按会话并�
 
 支持两种合法格式：`Retry-After: 120`（秒）与 HTTP-date。
 
-### 2.3 自动无限重试（v0.2 新增，设置面板可勾选）
+### 2.3 自动无限重试（v0.2 新增，Plugins 页可勾选）
 
 **问题**：`dsh-llm-retry` 的 `normal` 模式有约 5 次重试预算（`maxRetries`），排队的
 `Retry-After` 常常远超这个预算，于是原生行为是「重试 5 次后直接判失败」——对需要
@@ -99,18 +99,25 @@ dsh plugin --profile web list | Select-String session-gateway
 
 ---
 
-## 4. 配置（v0.2：设置面板）
+## 4. 配置（v0.2：Plugins 页）
 
 声明了 `Config`（`enabled` + `autoRetry`，均 `.volatile()`）后，本插件在
-**设置面板 → 插件 → Session Gateway** 自动出现一张配置页（DSH 的
-`SettingsForms` 对「含 volatile 字段的行」自动生成，`ns = 行 id`）。勾选后**就地
-生效、不重启**。
+**Plugins 页 → dsh-session-gateway 的 bundle 卡片**（及其行详情页）出现一张
+配置卡片：本包自带 browser 半（`dsh.client` 段 + `lib/client.js`，经
+`ctx.configForms.whileServed(['session-gateway'])` 门控，注册
+`plugins.bundle.config` / `plugins.row.config` 两个槽位，模式同官方伴生包
+`dsh-client-ui-settings-agent-loop` / `-session-log`）。
+**DSH 没有「含 volatile 字段的行自动生成设置页」的机制**（Host 侧
+`autoGenerate` 标记无任何 web 端消费方），页面必须像这样手写；勾选后
+**就地生效、不重启**。
 
 | 字段 | 默认 | 说明 |
 |---|---|---|
 | `enabled` | `true` | 总开关。关掉后不再注入 `x-session-id`（请求按匿名处理：满槽直接 429 快速失败，不排队），也不做任何 `Retry-After` 处理。 |
 | `autoRetry` | `false` | 「自动无限重试」。勾选后按服务端 `Retry-After` 排队轮询直到完成，不受 `dsh-llm-retry` 的 ~5 次预算限制。 |
 
+首次给插件添加 `dsh.client` 段后需**重启 DSH**（或刷新 web 页）让 Loader 扫描
+到新的 browser 模块；之后 `lib/client.js` 的改动走 HMR 热更新。
 也可以在 profile 配置里写：
 
 ```yaml
@@ -126,7 +133,7 @@ dsh plugin --profile web list | Select-String session-gateway
 ## 5. 自测
 
 ```powershell
-node --test test/plugin.test.js
+node --test test/plugin.test.js test/client-smoke.cjs
 ```
 
 v0.2 的自测覆盖（原 v0.1 的 8 个用例全部保留）：

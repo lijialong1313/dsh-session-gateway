@@ -12,7 +12,7 @@
   `failure.providerRetryAfterMs`，让 `dsh-llm-retry` 按服务端指定的时间精确等待，
   而不是退化到默认约 500ms 的盲退避。
 
-## v0.2.0 新增：自动无限重试（设置面板可勾选）
+## v0.2.0 新增：自动无限重试（Plugins 页可勾选）
 
 排队网关的等待时间常常远超 `dsh-llm-retry` 默认的约 5 次重试预算，原生行为是
 「重试 5 次后直接判定失败」。勾选 **Auto-retry（自动无限重试）** 后，插件改为
@@ -25,14 +25,14 @@
 - 不勾选时行为退回上一版本：只桥接 `Retry-After`，重试次数仍由 `dsh-llm-retry`
   的策略决定。
 
-## 配置（设置面板 → 插件 → Session Gateway）
+## 配置（Plugins 页 → dsh-session-gateway 卡片）
 
 | 字段 | 默认 | 说明 |
 |---|---|---|
 | Enabled | `true` | 总开关。关掉后不再注入 `x-session-id`（请求按匿名处理：满槽直接 429 快速失败，不排队），也不做 `Retry-After` 处理。 |
 | Auto-retry | `false` | 「自动无限重试」。勾选后按服务端 `Retry-After` 排队轮询直到完成，不受 `dsh-llm-retry` 的 ~5 次预算限制。 |
 
-两字段均为 `.volatile()`：在设置里改动**就地生效、不重启插件**，下一次请求/事件
+两字段均为 `.volatile()`：在 Plugins 页切换后**就地生效、不重启插件**，下一次请求/事件
 即采用新值。
 
 ## 限制

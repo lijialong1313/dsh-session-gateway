@@ -1,12 +1,13 @@
 {
   "name": "dsh-session-gateway",
-  "version": "0.2.0",
-  "description": "DeepSeek Harness 插件：为每个 LLM 请求注入 x-session-id 头（携带该次调用真实的会话 id），并把 503/429 的 Retry-After 桥接到重试策略；v0.2 增加「自动无限重试」（排队轮询直到完成，主会话与子代理均生效），设置面板可勾选。",
+  "version": "0.2.1",
+  "description": "DeepSeek Harness 插件：为每个 LLM 请求注入 x-session-id 头（携带该次调用真实的会话 id），并把 503/429 的 Retry-After 桥接到重试策略；v0.2 增加「自动无限重试」（排队轮询直到完成，主会话与子代理均生效），Plugins 页可勾选。",
   "type": "module",
   "private": true,
   "main": "lib/index.js",
   "exports": {
     ".": "./lib/index.js",
+    "./client": "./lib/client.js",
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg",
     "./package.json": "./package.json"
@@ -31,6 +32,14 @@
     },
     "bundle": {
       "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-ui-plugin-manager"
+      ]
     }
   },
   "keywords": [

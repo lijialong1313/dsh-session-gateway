@@ -17,7 +17,7 @@ The plugin closes two gaps DSH has on its own.
   so `dsh-llm-retry` waits the server-specified interval instead of degrading to
   the default ~500ms blind backoff.
 
-## v0.2.0: auto-retry (a checkbox in the settings panel)
+## v0.2.0: auto-retry (a checkbox on the Plugins page)
 
 A queueing gateway's wait frequently exceeds `dsh-llm-retry`'s default ~5-attempt
 budget, so the native behavior is "retry 5 times, then fail." With **Auto-retry**
@@ -33,15 +33,15 @@ cancelled — no longer capped at 5 attempts.
 - Unchecked, behavior reverts to v0.1: only the `Retry-After` bridge; the attempt
   budget is decided by `dsh-llm-retry`'s policy.
 
-## Configuration (Settings → Plugins → Session Gateway)
+## Configuration (Plugins page → dsh-session-gateway card)
 
 | Field | Default | Meaning |
 |---|---|---|
 | Enabled | `true` | Master switch. Off: no `x-session-id` is injected (requests are treated as anonymous: a full backend returns 429 fast, no queueing) and no `Retry-After` handling. |
 | Auto-retry | `false` | "Auto infinite retry." On: poll the queue per the server's `Retry-After` until the request completes, ignoring `dsh-llm-retry`'s ~5-attempt budget. |
 
-Both fields are `.volatile()`: editing them in settings applies **in place, with no
-plugin restart**, and the next request/event uses the new value.
+Both fields are `.volatile()`: toggling them on the Plugins page applies **in place,
+with no plugin restart**, and the next request/event uses the new value.
 
 ## Limitations
 
