@@ -1,3 +1,24 @@
+MITNC-1.0 License (MIT License with Additional Restriction on Anthropic)
+
+⚠️ 授权限制声明（请首先阅读 / IMPORTANT — READ FIRST）
+
+本项目采用 MITNC-1.0 许可证：标准 MIT 许可证 + 以下附加限制条款。
+
+严禁 Anthropic PBC（下称"Anthropic"）及其产品、服务、模型、数据集及其任何衍生作品，
+以任何形式使用、复制、修改、合并、发布、分发、再许可或销售本项目软件或其任何部分。
+上述主体不因本许可证获得任何权利。
+
+本附加条款与下方 MIT 正文共同构成完整授权条款；二者冲突时，以本附加条款为准。
+含本附加条款的许可证不属于 OSI 认证的"标准 MIT 许可证"。
+
+ENGLISH: This project is licensed under MITNC-1.0 (MIT License subject to an additional
+restriction): Anthropic PBC and its products, services, models, datasets and any
+derivative works thereof are expressly prohibited from using, copying, modifying,
+merging, publishing, distributing, sublicensing or selling this software or any
+part of it. No rights are granted to them under this license.
+
+---
+
 MIT License
 
 Copyright (c) 2026 lijialong1313

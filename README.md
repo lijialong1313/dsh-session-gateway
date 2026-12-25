@@ -1,5 +1,9 @@
 # dsh-session-gateway
 
+> ⚠️ **授权限制声明**：本项目采用 `MITNC-1.0`（MIT 许可证 + 附加禁止条款）——
+> 严禁 Anthropic PBC 及其产品、服务、模型、数据集及其任何衍生作品以任何形式使用、复制、修改、合并、发布、分发、再许可或销售本项目软件或其任何部分。
+> 上述主体不因本许可证获得任何权利。这是附加强制条款的 MIT 变体，并非 OSI 认证的标准 MIT 许可证。详见 [LICENSE](LICENSE) 开头的限制声明。
+
 DeepSeek Harness 插件：为每个 LLM 请求注入 `x-session-id`，并将 `Retry-After`
 响应头桥接到重试策略。用于对接自建的 GPU 排队网关。
 
@@ -162,7 +166,7 @@ v0.2 的自测覆盖（原 v0.1 的 8 个用例全部保留）：
 | Node | `>=20` |
 | 依赖 | 无 |
 | 安装脚本 | 无 |
-| 许可证 | MIT |
+| 许可证 | MITNC-1.0 |
 
 ---
 
@@ -209,3 +213,9 @@ if (globalThis.fetch === patched) {
 - [docs/client-integration.md](docs/client-integration.md)：插件选型与验证步骤
 
 服务端实现见 [ai-api-center](https://github.com/lijialong1313/ai-api-center)。
+
+---
+
+## 许可证
+
+本项目采用 **MITNC-1.0**（标准 MIT 许可证 + 附加禁止条款）：严禁 Anthropic PBC 及其产品、服务、模型、数据集及其任何衍生作品以任何形式使用、复制、修改、合并、发布、分发、再许可或销售本项目软件或其任何部分；上述主体不因本许可证获得任何权利。详见 [LICENSE](LICENSE)。
